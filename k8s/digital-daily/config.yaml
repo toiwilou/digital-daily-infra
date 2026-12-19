@@ -8,7 +8,7 @@ data:
   APP_DEBUG: "0"
   DEFAULT_URI: https://digital-daily.fr
   TRUSTED_PROXIES: PRIVATE_SUBNETS
-  MAILER_FROM: toiwilouhassane@gmail.com
+  MAILER_FROM: noreply.prefseinestdenis@gmail.com
   CONTACT_NOTIFY_TO: toiwilouhassane@gmail.com
   CONTACT_PUBLIC_EMAIL: toiwilouhassane@gmail.com
   CONTACT_PUBLIC_PHONE: "06 23 52 41 31"
