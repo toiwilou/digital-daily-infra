@@ -1,0 +1,22 @@
+#!/bin/bash
+# Premier démarrage de la VM : installation de k3s (Kubernetes léger, avec Traefik).
+set -euo pipefail
+
+if command -v k3s >/dev/null 2>&1; then
+  exit 0
+fi
+
+apt-get update
+apt-get install -y curl unattended-upgrades
+dpkg-reconfigure -f noninteractive unattended-upgrades
+
+# 1 Go de swap : de la marge pour une VM de 4 Go.
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.36 sh -s - server \
+  --tls-san ${public_ip} \
+  --write-kubeconfig-mode 600 \
+  --kubelet-arg=fail-swap-on=false

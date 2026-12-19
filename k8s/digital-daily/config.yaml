@@ -1,0 +1,17 @@
+# Variables non secrètes. Les secrets viennent de Secret Manager (external-secret.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: digital-daily-config
+data:
+  APP_ENV: prod
+  APP_DEBUG: "0"
+  DEFAULT_URI: https://digital-daily.fr
+  TRUSTED_PROXIES: PRIVATE_SUBNETS
+  MAILER_FROM: toiwilouhassane@gmail.com
+  CONTACT_NOTIFY_TO: toiwilouhassane@gmail.com
+  CONTACT_PUBLIC_EMAIL: toiwilouhassane@gmail.com
+  CONTACT_PUBLIC_PHONE: "06 23 52 41 31"
+  ADMIN_EMAIL: toiwilouhassane@gmail.com
+  # Le site est servi par ce cluster : la mention du pied de page est donc vraie.
+  HOSTED_ON_CLUSTER: "1"

@@ -1,0 +1,22 @@
+# Lancé par Argo CD à chaque déploiement, avant la mise à jour du site.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: doctrine-migrations
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      restartPolicy: OnFailure
+      imagePullSecrets: [{ name: artifact-registry }]
+      containers:
+        - name: migrate
+          image: digital-daily-app
+          command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction", "--allow-no-migration"]
+          envFrom:
+            - configMapRef: { name: digital-daily-config }
+            - secretRef: { name: digital-daily-secrets }

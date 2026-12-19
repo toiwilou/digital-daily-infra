@@ -1,0 +1,68 @@
+# Artifact Registry est privé. Toutes les 10 minutes, ce CronJob récupère un jeton
+# d'accès du compte de service de la VM (valable 1 h) et l'écrit dans le secret
+# « artifact-registry » de chaque namespace qui en a besoin. Aucune clé à gérer.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: registry-token
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: registry-token-writer
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: registry-token-writer
+  namespace: digital-daily
+subjects:
+  - { kind: ServiceAccount, name: registry-token, namespace: kube-system }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: registry-token-writer }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: registry-token
+  namespace: kube-system
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Replace
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        spec:
+          serviceAccountName: registry-token
+          restartPolicy: OnFailure
+          containers:
+            - name: refresh
+              image: curlimages/curl:8.11.1
+              env:
+                - name: REGISTRY
+                  value: europe-west1-docker.pkg.dev
+                - name: NAMESPACES
+                  value: "digital-daily"
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  GCP_TOKEN=$(curl -sf -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+                  AUTH=$(printf 'oauth2accesstoken:%s' "$GCP_TOKEN" | base64 -w 0)
+                  CONFIG=$(printf '{"auths":{"%s":{"auth":"%s"}}}' "$REGISTRY" "$AUTH" | base64 -w 0)
+                  SA=/var/run/secrets/kubernetes.io/serviceaccount
+                  for NS in $NAMESPACES; do
+                    BODY=$(printf '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"artifact-registry","namespace":"%s"},"type":"kubernetes.io/dockerconfigjson","data":{".dockerconfigjson":"%s"}}' "$NS" "$CONFIG")
+                    curl -sf --cacert $SA/ca.crt -H "Authorization: Bearer $(cat $SA/token)" \
+                      -X PATCH -H 'Content-Type: application/apply-patch+yaml' --data "$BODY" \
+                      "https://kubernetes.default.svc/api/v1/namespaces/$NS/secrets/artifact-registry?fieldManager=registry-token&force=true" > /dev/null
+                    echo "Jeton mis à jour dans $NS"
+                  done

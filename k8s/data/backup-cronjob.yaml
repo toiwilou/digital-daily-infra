@@ -1,0 +1,51 @@
+# Sauvegarde quotidienne de MySQL vers le bucket GCS (supprimées automatiquement après 30 jours).
+# L'envoi utilise le jeton du compte de service de la VM, qui ne peut que créer des fichiers.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+spec:
+  schedule: "15 3 * * *"
+  timeZone: Europe/Paris
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          initContainers:
+            - name: dump
+              image: mysql:8.4
+              envFrom:
+                - secretRef: { name: mysql-credentials }
+              command:
+                - sh
+                - -c
+                - mysqldump -h mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --all-databases | gzip > /backup/dump.sql.gz
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          containers:
+            - name: upload
+              image: curlimages/curl:8.11.1
+              env:
+                - name: BUCKET
+                  value: digital-daily-ht-backups
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  TOKEN=$(curl -sf -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+                  NAME="mysql/$(date +%Y-%m-%d_%H%M).sql.gz"
+                  curl -sf -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/gzip' \
+                    --data-binary @/backup/dump.sql.gz \
+                    "https://storage.googleapis.com/upload/storage/v1/b/$BUCKET/o?uploadType=media&name=$NAME" > /dev/null
+                  echo "Sauvegarde envoyée : gs://$BUCKET/$NAME"
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          volumes:
+            - name: backup
+              emptyDir: {}

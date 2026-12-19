@@ -1,0 +1,14 @@
+# Argo CD attend qu'une application soit « Healthy » avant de passer à la vague suivante
+# (sync-wave). Pour des Applications enfants, il faut lui apprendre à lire leur santé.
+data:
+  resource.customizations.health.argoproj.io_Application: |
+    hs = {}
+    hs.status = "Progressing"
+    hs.message = ""
+    if obj.status ~= nil and obj.status.health ~= nil then
+      hs.status = obj.status.health.status
+      if obj.status.health.message ~= nil then
+        hs.message = obj.status.health.message
+      end
+    end
+    return hs
