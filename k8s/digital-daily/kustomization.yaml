@@ -11,7 +11,7 @@ resources:
 images:
   - name: digital-daily-app
     newName: europe-west1-docker.pkg.dev/digital-daily-ht/digital-daily/app
-    newTag: de532b54062f0380462b52c2810c65738e603666
+    newTag: d75440df90094897d09caceb53bdfca5e3915e4b
   - name: digital-daily-web
     newName: europe-west1-docker.pkg.dev/digital-daily-ht/digital-daily/web
-    newTag: de532b54062f0380462b52c2810c65738e603666
+    newTag: d75440df90094897d09caceb53bdfca5e3915e4b
